@@ -11,8 +11,8 @@
             <input type="text" name="q" class="form-input" placeholder="Search by title..." value="<c:out value="${search}"/>" style="max-width:240px;">
             <select name="moduleId" class="form-select" style="max-width:200px;">
                 <option value="">All modules</option>
-                <c:forEach items="${modules}" var="mod">
-                    <option value="${mod.id}" <c:if test="${moduleIdFilter == mod.id}">selected</c:if>><c:out value="${mod.name}"/></option>
+                <c:forEach items="${modules}" var="moduleItem">
+                    <option value="${moduleItem.id}" <c:if test="${moduleIdFilter == moduleItem.id}">selected</c:if>><c:out value="${moduleItem.name}"/></option>
                 </c:forEach>
             </select>
             <button type="submit" class="btn btn-primary">Filter</button>

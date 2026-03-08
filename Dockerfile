@@ -1,38 +1,38 @@
-# Stage 1: Build WAR with Maven
+# Build stage: Maven + JDK 21
 FROM eclipse-temurin:21-jdk-alpine AS builder
-WORKDIR /build
+WORKDIR /app
 
-# Copy Maven wrapper and pom
-COPY .mvn .mvn
-COPY mvnw .
+# Copy Maven config and download dependencies (cached unless pom changes)
 COPY pom.xml .
+RUN apk add --no-cache maven && \
+    mvn dependency:go-offline -B -q || true
 
-# Fix line endings for Unix (Windows repo may have CRLF) and download dependencies
-RUN sed -i 's/\r$//' mvnw 2>/dev/null || true && chmod +x mvnw && ./mvnw dependency:go-offline -B -q
+# Copy source and build WAR
+COPY src ./src
+RUN mvn clean package -DskipTests -B -q && \
+    cp target/forum-app.war /app/forum-app.war
 
-# Copy source and build WAR (skip tests for faster deploy)
-COPY src src
-RUN ./mvnw package -DskipTests -B -q && \
-    mv target/forum-app.war target/app.war
-
-# Stage 2: Tomcat 10 (Jakarta EE 10) + deploy WAR
+# Runtime stage: Tomcat 10.1 + JDK 21 (official image)
 FROM tomcat:10.1-jdk21-temurin-jammy
-WORKDIR /usr/local/tomcat
+LABEL maintainer="EduForum"
 
-# Remove default webapps
-RUN rm -rf webapps/*
+# Remove default webapps and add our WAR as ROOT (app served at /)
+RUN rm -rf /usr/local/tomcat/webapps/*
 
-# Deploy our WAR as ROOT so app is served at /
-COPY --from=builder /build/target/app.war webapps/ROOT.war
+# Copy built WAR as ROOT so the app is at the root URL
+COPY --from=builder /app/forum-app.war /usr/local/tomcat/webapps/ROOT.war
 
-# Entrypoint: configure Tomcat to listen on $PORT (Railway injects PORT)
-COPY docker-entrypoint.sh /usr/local/bin/start.sh
-RUN sed -i 's/\r$//' /usr/local/bin/start.sh && chmod +x /usr/local/bin/start.sh
+# Entrypoint: set Tomcat port from Railway PORT at runtime
+COPY railway-start.sh /usr/local/tomcat/bin/railway-start.sh
+RUN chmod +x /usr/local/tomcat/bin/railway-start.sh
 
-# Create directory for SQLite DB (use volume on Railway for persistence)
-RUN mkdir -p /data
+# Create writable directory for SQLite (Railway volume typically mounts at /data)
+RUN mkdir -p /data && chmod 777 /data
 
+# Production: use /data/forum.db so a Railway volume mounted at /data persists the DB
 ENV FORUM_DB_PATH=/data/forum.db
+ENV CATALINA_OPTS="-Djava.security.egd=file:/dev/./urandom"
+
 EXPOSE 8080
 
-ENTRYPOINT ["/usr/local/bin/start.sh"]
+CMD ["/usr/local/tomcat/bin/railway-start.sh"]

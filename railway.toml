@@ -1,6 +1,4 @@
-# Railway deployment config - EduForum (Jakarta EE WAR + Tomcat)
-# https://docs.railway.app/reference/config-as-code
-
-[build]
-builder = "DOCKERFILE"
-dockerfilePath = "Dockerfile"
+# Railway: Dockerfile is used automatically for build and run.
+# In dashboard: add Volume mount path /data; optional env FORUM_DB_PATH=/data/forum.db
+[project]
+name = "EduForum"

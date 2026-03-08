@@ -49,8 +49,10 @@ public class TopicServlet extends HttpServlet {
         if (!messages.isEmpty() && messages.get(messages.size() - 1).getCreatedAt() != null) {
             lastMessageTimestamp = com.example.forum.util.DateTimeUtil.format(messages.get(messages.size() - 1).getCreatedAt());
         }
+        List<Topic> moduleTopics = topicDAO.findByModule(topic.getModuleId(), 1, 50);
         req.setAttribute("topic", topic);
         req.setAttribute("messages", messages);
+        req.setAttribute("moduleTopics", moduleTopics);
         req.setAttribute("lastMessageTimestamp", lastMessageTimestamp);
         req.setAttribute("modules", new com.example.forum.dao.ModuleDAO().findWithTopicCount());
         req.getRequestDispatcher("/WEB-INF/jsp/forum/topic.jsp").forward(req, resp);

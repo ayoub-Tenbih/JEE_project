@@ -1,50 +1,61 @@
-# Déploiement sur Railway – EduForum
+# Déploiement EduForum sur Railway
 
-Ce projet est prêt pour un déploiement sur [Railway](https://railway.app) via **Docker** (Tomcat 10 + WAR).
+## Prérequis
 
-## Fichiers ajoutés pour Railway
+- Un compte [Railway](https://railway.app)
+- Repo Git (GitHub/GitLab) avec le projet, ou Railway CLI
 
-| Fichier | Rôle |
-|--------|------|
-| `Dockerfile` | Build Maven du WAR puis image Tomcat 10 avec l’app déployée à la racine (`/`) |
-| `docker-entrypoint.sh` | Démarrage Tomcat en écoutant sur le `PORT` fourni par Railway |
-| `.dockerignore` | Réduit le contexte Docker (exclut `target/`, `.idea/`, etc.) |
-| `railway.toml` | Config Railway : builder Dockerfile, optionnel healthcheck |
+## Étapes
 
-## Étapes de déploiement
+### 1. Créer un projet Railway
 
-1. **Créer un projet sur Railway**  
-   [railway.app](https://railway.app) → New Project.
+- Aller sur [railway.app](https://railway.app) → **New Project**
+- Choisir **Deploy from GitHub repo** (ou **Empty project** puis lien du repo)
 
-2. **Déployer depuis le dépôt Git**  
-   - Deploy from GitHub repo (ou CLI `railway up`).  
-   - Railway détecte le `Dockerfile` à la racine et lance un build Docker.
+### 2. Configurer le service
 
-3. **Variables d’environnement (optionnel)**  
-   Dans le dashboard Railway → ton service → **Variables** :
-   - `FORUM_DB_PATH` = `/data/forum.db` (recommandé si tu montes un volume, voir ci‑dessous).
+- Railway détecte le **Dockerfile** et l’utilise pour le build et le run.
+- Aucune commande de build à saisir : le Dockerfile fait `mvn package` puis lance Tomcat.
+- Le **PORT** est fourni automatiquement par Railway au runtime.
 
-4. **Persistance de la base SQLite (recommandé)**  
-   Le disque du conteneur est éphémère. Pour garder la base :
-   - Dans Railway → ton service → **Settings** → **Volumes**.
-   - Créer un volume et le monter au chemin : **`/data`**.
-   - La base sera alors dans `/data/forum.db` (valeur par défaut dans le Dockerfile).  
-   Si tu utilises un autre chemin, définis `FORUM_DB_PATH` en conséquence.
+### 3. Base de données (SQLite + volume)
 
-5. **Accès à l’app**  
-   Railway génère une URL publique (ex. `https://xxx.up.railway.app`). L’app est servie à la **racine** (`/`).
+Pour que les données survivent aux redéploiements :
 
-## Comportement technique
+1. Dans le service → **Variables** → ajouter :
+   - **FORUM_DB_PATH** = `/data/forum.db`
+2. Dans le service → **Volumes** → **Add Volume** :
+   - Mount path : `/data`
+   - Ainsi le fichier SQLite est stocké sur le volume persistant.
 
-- **Port** : Railway définit la variable `PORT`. `docker-entrypoint.sh` adapte la config Tomcat pour écouter sur ce port.
-- **Base de données** : SQLite, chemin par défaut dans l’image `/data/forum.db`, surchargeable via `FORUM_DB_PATH`.
-- **Compte admin** : après premier déploiement, le listener `DbInitListener` crée le schéma et l’utilisateur `admin` / mot de passe `admin123`. À changer en production.
+Sans volume, la base est en écriture dans le conteneur et sera perdue à chaque nouveau déploiement.
+
+### 4. Domaine public
+
+- **Settings** → **Networking** → **Generate Domain**
+- Railway génère une URL du type `https://xxx.up.railway.app`
+
+### 5. Déploiement
+
+- À chaque push sur la branche suivie, Railway rebuild et redéploie.
+- Ou avec la CLI : `railway up` (après `railway link`).
+
+## Variables d’environnement (optionnel)
+
+| Variable         | Description                          | Exemple          |
+|------------------|--------------------------------------|------------------|
+| **FORUM_DB_PATH** | Chemin du fichier SQLite (recommandé avec volume) | `/data/forum.db` |
 
 ## Build local (test du Docker)
 
 ```bash
-docker build -t forum-app .
-docker run -p 8080:8080 -e PORT=8080 forum-app
+docker build -t eduforum .
+docker run -p 8080:8080 -e PORT=8080 -e FORUM_DB_PATH=/data/forum.db -v forum-data:/data eduforum
 ```
 
-Puis ouvrir http://localhost:8080 .
+Puis ouvrir `http://localhost:8080`. Compte admin : `admin@forum.com` / `admin123`.
+
+## Contexte de l’application
+
+- L’app est déployée à la **racine** (ROOT.war) : pas de préfixe `/forum-app` en prod.
+- Les redirections utilisent `request.getContextPath()`, donc elles restent correctes (ex. `/auth/login`, `/forum/home`).

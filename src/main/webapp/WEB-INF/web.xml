@@ -22,7 +22,22 @@
         <location>/WEB-INF/jsp/error/500.jsp</location>
     </error-page>
 
-    <!-- Filter order: RoleFilter (log) first, then AuthFilter, then AdminFilter for /admin/* -->
+    <!-- Resource bundle for i18n (Jakarta JSTL 3.0) -->
+    <context-param>
+        <param-name>jakarta.servlet.jsp.jstl.fmt.localizationContext</param-name>
+        <param-value>messages</param-value>
+    </context-param>
+
+    <!-- Filter order: LocaleFilter first (i18n), then RoleFilter, AuthFilter, AdminFilter -->
+    <filter>
+        <filter-name>LocaleFilter</filter-name>
+        <filter-class>com.example.forum.filter.LocaleFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>LocaleFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
     <filter>
         <filter-name>RoleFilter</filter-name>
         <filter-class>com.example.forum.filter.RoleFilter</filter-class>
